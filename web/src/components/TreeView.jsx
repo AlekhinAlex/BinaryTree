@@ -60,13 +60,17 @@ function buildTreeFromLevelOrder(values) {
         return { value: v };
     });
 
-    let i = 0;
-    for (let j = 0; j < nodes.length; ++j) {
-        if (nodes[j] !== null) {
-            const leftIdx = 2 * j + 1;
-            const rightIdx = 2 * j + 2;
-            if (leftIdx < nodes.length) nodes[j].left = nodes[leftIdx];
-            if (rightIdx < nodes.length) nodes[j].right = nodes[rightIdx];
+    // У пустых узлов дети в списке не записаны, поэтому берём детей по очереди, а не по индексу 2j+1
+    const queue = [nodes[0]];
+    let next = 1;
+    while (queue.length && next < nodes.length) {
+        const parent = queue.shift();
+        for (const side of ['left', 'right']) {
+            const child = next < nodes.length ? nodes[next++] : null;
+            if (child) {
+                parent[side] = child;
+                queue.push(child);
+            }
         }
     }
     return nodes[0];

@@ -273,7 +273,7 @@ export default function FunctionalOperations({ tree, disabled, updateTree, onThr
             const subtree = tree.findByPath(path);
             if (subtree) {
                 updateTree(subtree);
-                onMessage(`Showing the subtree at ${path}`);
+                onMessage(`Kept only the subtree at ${path}`);
             } else {
                 onError(`There is no node at ${path}`);
             }
@@ -366,7 +366,7 @@ export default function FunctionalOperations({ tree, disabled, updateTree, onThr
                     </Operation>
                 )}
 
-                <Operation name="Subtree" button="Show" disabled={disabled} onRun={handleFindByPath}>
+                <Operation name="Subtree" button="Keep" disabled={disabled} onRun={handleFindByPath}>
                     <input
                         type="text"
                         aria-label="Path to the subtree"

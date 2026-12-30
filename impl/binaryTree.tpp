@@ -26,7 +26,26 @@ TreeNode<T> *BinaryTree<T>::findParent(TreeNode<T> *node) const
     if (!root || !node || node == root)
         return nullptr;
 
-    return node->getParent(root);
+    std::queue<TreeNode<T> *> q;
+    q.push(root);
+    while (!q.empty())
+    {
+        TreeNode<T> *current = q.front();
+        q.pop();
+
+        TreeNode<T> *leftChild = current->getLeft();
+        TreeNode<T> *rightChild = current->getRight();
+
+        if (leftChild == node || rightChild == node)
+            return current;
+
+        if (leftChild)
+            q.push(leftChild);
+        if (rightChild)
+            q.push(rightChild);
+    }
+
+    return nullptr;
 }
 
 template <typename T>
