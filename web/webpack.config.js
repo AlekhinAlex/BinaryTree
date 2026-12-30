@@ -41,8 +41,9 @@ module.exports = {
     }),
     new CopyWebpackPlugin({
       patterns: [
-        { from: 'public/tree.js', to: 'tree.js' },
-        { from: 'public/tree.wasm', to: 'tree.wasm' },
+        { from: './public/tree.js', to: 'tree.js' },
+        { from: './public/tree.wasm', to: 'tree.wasm' },
+        { from: './public/style.css', to: 'style.css' },
       ],
     }),
   ],

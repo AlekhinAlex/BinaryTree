@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import { errorText, formatValue, parseWhole } from '../values';
 
-export default function FunctionalOperations({ tree, updateTree, setOperationMsg }) {
+export default function FunctionalOperations({ tree, disabled, updateTree, onThreaded, onMessage, onError }) {
     const [applyOperation, setApplyOperation] = useState('multiply');
-    const [applyValue, setApplyValue] = useState(2);
+    const [applyText, setApplyText] = useState('2');
     const [whereOperation, setWhereOperation] = useState('greater');
-    const [whereValue, setWhereValue] = useState(5);
+    const [whereText, setWhereText] = useState('5');
     const [reduceOperation, setReduceOperation] = useState('sum');
-    const [reduceInitial, setReduceInitial] = useState(0);
+    const [reduceInitial, setReduceInitial] = useState('0');
     const [pathValue, setPathValue] = useState('LR');
 
+    const isParityFilter = whereOperation === 'even' || whereOperation === 'odd';
+
     const handleApply = () => {
-        if (!tree || !tree.apply) {
-            setOperationMsg('Apply operation not supported for this tree type');
+        const applyValue = parseWhole(applyText);
+        if (applyValue === null && applyOperation !== 'square') {
+            onError('Apply needs a whole number');
             return;
         }
 
@@ -99,15 +102,16 @@ export default function FunctionalOperations({ tree, updateTree, setOperationMsg
 
             const newTree = tree.apply(mapper);
             updateTree(newTree);
-            setOperationMsg(`Applied ${applyOperation} operation`);
+            onMessage('Changed every value in the tree');
         } catch (e) {
-            setOperationMsg(`Apply error: ${e.message}`);
+            onError(`Error: ${errorText(e)}`);
         }
     };
 
     const handleWhere = () => {
-        if (!tree || !tree.where) {
-            setOperationMsg('Where operation not supported for this tree type');
+        const whereValue = parseWhole(whereText);
+        if (whereValue === null && !isParityFilter) {
+            onError('Filter needs a whole number');
             return;
         }
 
@@ -155,15 +159,15 @@ export default function FunctionalOperations({ tree, updateTree, setOperationMsg
 
             const newTree = tree.where(predicate);
             updateTree(newTree);
-            setOperationMsg(`Applied where ${whereOperation} filter`);
+            onMessage('Kept only the matching values');
         } catch (e) {
-            setOperationMsg(`Where error: ${e.message}`);
+            onError(`Error: ${errorText(e)}`);
         }
     };
 
     const handleReduce = () => {
-        if (!tree || !tree.reduce) {
-            setOperationMsg('Reduce operation not supported for this tree type');
+        if (parseWhole(reduceInitial) === null) {
+            onError('Reduce needs a whole number to start from');
             return;
         }
 
@@ -252,262 +256,142 @@ export default function FunctionalOperations({ tree, updateTree, setOperationMsg
 
             const result = tree.reduce(reducer, initialValue);
             
-            // Format the result for display
-            let displayResult;
-            if (typeof result === 'object') {
-                if ('re' in result && 'im' in result) {
-                    displayResult = `${result.re}${result.im >= 0 ? '+' : ''}${result.im}i`;
-                } else if ('name' in result && 'age' in result) {
-                    displayResult = `${result.name} (${result.age})`;
-                } else {
-                    displayResult = JSON.stringify(result);
-                }
-            } else {
-                displayResult = result;
-            }
-            
-            setOperationMsg(`Reduce result (${reduceOperation}): ${displayResult}`);
+            onMessage(`Result: ${formatValue(result)}`);
         } catch (e) {
-            setOperationMsg(`Reduce error: ${e.message}`);
+            onError(`Error: ${errorText(e)}`);
         }
     };
 
     const handleFindByPath = () => {
-        if (!tree || !tree.findByPath) {
-            setOperationMsg('FindByPath operation not supported for this tree type');
+        const path = pathValue.trim().toUpperCase();
+        if (!/^[LR]+$/.test(path)) {
+            onError('A path uses only L (left) and R (right), for example LR');
             return;
         }
 
         try {
-            const subtree = tree.findByPath(pathValue);
+            const subtree = tree.findByPath(path);
             if (subtree) {
                 updateTree(subtree);
-                setOperationMsg(`Found subtree at path: ${pathValue}`);
+                onMessage(`Showing the subtree at ${path}`);
             } else {
-                setOperationMsg(`No subtree found at path: ${pathValue}`);
+                onError(`There is no node at ${path}`);
             }
         } catch (e) {
-            setOperationMsg(`FindByPath error: ${e.message}`);
+            onError(`Error: ${errorText(e)}`);
         }
     };
 
     const handleMakeThreaded = () => {
-        if (!tree || !tree.makeThreaded) {
-            setOperationMsg('Threading not supported for this tree type');
-            return;
-        }
-
         try {
             tree.makeThreaded('inorder');
-            setOperationMsg('Tree is now threaded (inorder)');
+            onThreaded();
         } catch (e) {
-            setOperationMsg(`Threading error: ${e.message}`);
+            onError(`Error: ${errorText(e)}`);
         }
     };
 
     return (
-        <div style={{ marginTop: 32, padding: '16px 0', borderTop: '1px solid #444' }}>
-            <h3 style={{ color: '#8ec5fc', marginBottom: 16 }}>Advanced Operations</h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16, marginBottom: 24 }}>
-                {/* Apply Section */}
-                <div style={operationCardStyle}>
-                    <h4 style={operationTitleStyle}>Apply</h4>
-                    <div style={operationContentStyle}>
-                        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                            <select 
-                                value={applyOperation} 
-                                onChange={(e) => setApplyOperation(e.target.value)}
-                                style={selectStyle}
-                            >
-                                <option value="multiply">Multiply</option>
-                                <option value="add">Add</option>
-                                <option value="subtract">Subtract</option>
-                                <option value="divide">Divide</option>
-                                <option value="square">Square</option>
-                            </select>
-                            <input 
-                                type="number" 
-                                value={applyValue} 
-                                onChange={(e) => setApplyValue(parseInt(e.target.value))}
-                                style={inputStyle}
-                                placeholder="Value"
+        <details>
+            <summary>More operations</summary>
+            <div className="details-body">
+                {tree.apply && (
+                    <Operation name="Apply" button="Apply" disabled={disabled} onRun={handleApply}>
+                        <select
+                            aria-label="Change every value"
+                            value={applyOperation}
+                            onChange={(e) => setApplyOperation(e.target.value)}
+                        >
+                            <option value="multiply">Multiply by</option>
+                            <option value="add">Add</option>
+                            <option value="subtract">Subtract</option>
+                            <option value="divide">Divide by</option>
+                            <option value="square">Square</option>
+                        </select>
+                        {applyOperation !== 'square' && (
+                            <input
+                                type="number"
+                                aria-label="Number to apply"
+                                value={applyText}
+                                onChange={(e) => setApplyText(e.target.value)}
                             />
-                        </div>
-                        <motion.button 
-                            whileHover={{ scale: 1.05 }} 
-                            whileTap={{ scale: 0.95 }}
-                            onClick={handleApply}
-                            style={buttonStyle}
-                        >
-                            Apply to All
-                        </motion.button>
-                    </div>
-                </div>
+                        )}
+                    </Operation>
+                )}
 
-                {/* Where Section */}
-                <div style={operationCardStyle}>
-                    <h4 style={operationTitleStyle}>Filter</h4>
-                    <div style={operationContentStyle}>
-                        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                            <select 
-                                value={whereOperation} 
-                                onChange={(e) => setWhereOperation(e.target.value)}
-                                style={selectStyle}
-                            >
-                                <option value="greater">Greater Than</option>
-                                <option value="less">Less Than</option>
-                                <option value="equal">Equal To</option>
-                                <option value="notEqual">Not Equal To</option>
-                                <option value="even">Even Numbers</option>
-                                <option value="odd">Odd Numbers</option>
-                            </select>
-                            {whereOperation !== 'even' && whereOperation !== 'odd' && (
-                                <input 
-                                    type="number" 
-                                    value={whereValue} 
-                                    onChange={(e) => setWhereValue(parseInt(e.target.value))}
-                                    style={inputStyle}
-                                    placeholder="Value"
-                                />
-                            )}
-                        </div>
-                        <motion.button 
-                            whileHover={{ scale: 1.05 }} 
-                            whileTap={{ scale: 0.95 }}
-                            onClick={handleWhere}
-                            style={buttonStyle}
+                {tree.where && (
+                    <Operation name="Filter" button="Filter" disabled={disabled} onRun={handleWhere}>
+                        <select
+                            aria-label="Values to keep"
+                            value={whereOperation}
+                            onChange={(e) => setWhereOperation(e.target.value)}
                         >
-                            Filter Tree
-                        </motion.button>
-                    </div>
-                </div>
-
-                {/* Reduce Section */}
-                <div style={operationCardStyle}>
-                    <h4 style={operationTitleStyle}>Reduce</h4>
-                    <div style={operationContentStyle}>
-                        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                            <select 
-                                value={reduceOperation} 
-                                onChange={(e) => setReduceOperation(e.target.value)}
-                                style={selectStyle}
-                            >
-                                <option value="sum">Sum</option>
-                                <option value="multiply">Multiply</option>
-                                <option value="max">Maximum</option>
-                                <option value="min">Minimum</option>
-                            </select>
-                            <input 
-                                type="number" 
-                                value={reduceInitial} 
-                                onChange={(e) => setReduceInitial(e.target.value)}
-                                style={inputStyle}
-                                placeholder="Initial Value"
+                            <option value="greater">Greater than</option>
+                            <option value="less">Less than</option>
+                            <option value="equal">Equal to</option>
+                            <option value="notEqual">Not equal to</option>
+                            <option value="even">Even</option>
+                            <option value="odd">Odd</option>
+                        </select>
+                        {!isParityFilter && (
+                            <input
+                                type="number"
+                                aria-label="Number to compare with"
+                                value={whereText}
+                                onChange={(e) => setWhereText(e.target.value)}
                             />
-                        </div>
-                        <motion.button 
-                            whileHover={{ scale: 1.05 }} 
-                            whileTap={{ scale: 0.95 }}
-                            onClick={handleReduce}
-                            style={buttonStyle}
-                        >
-                            Calculate
-                        </motion.button>
-                    </div>
-                </div>
+                        )}
+                    </Operation>
+                )}
 
-                {/* FindByPath Section */}
-                <div style={operationCardStyle}>
-                    <h4 style={operationTitleStyle}>Find By Path</h4>
-                    <div style={operationContentStyle}>
-                        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                            <input 
-                                type="text" 
-                                value={pathValue} 
-                                onChange={(e) => setPathValue(e.target.value)}
-                                style={{...inputStyle, flex: 1}}
-                                placeholder="Path (e.g. LR)"
-                            />
-                        </div>
-                        <motion.button 
-                            whileHover={{ scale: 1.05 }} 
-                            whileTap={{ scale: 0.95 }}
-                            onClick={handleFindByPath}
-                            style={buttonStyle}
+                {tree.reduce && (
+                    <Operation name="Reduce" button="Calculate" disabled={disabled} onRun={handleReduce}>
+                        <select
+                            aria-label="How to combine values"
+                            value={reduceOperation}
+                            onChange={(e) => setReduceOperation(e.target.value)}
                         >
-                            Find Subtree
-                        </motion.button>
-                    </div>
-                </div>
+                            <option value="sum">Sum</option>
+                            <option value="multiply">Product</option>
+                            <option value="max">Maximum</option>
+                            <option value="min">Minimum</option>
+                        </select>
+                        <span className="operation-hint">from</span>
+                        <input
+                            type="number"
+                            aria-label="Starting value"
+                            value={reduceInitial}
+                            onChange={(e) => setReduceInitial(e.target.value)}
+                        />
+                    </Operation>
+                )}
 
-                {/* Threading Section */}
-                <div style={operationCardStyle}>
-                    <h4 style={operationTitleStyle}>Threading</h4>
-                    <div style={operationContentStyle}>
-                        <motion.button 
-                            whileHover={{ scale: 1.05 }} 
-                            whileTap={{ scale: 0.95 }}
-                            onClick={handleMakeThreaded}
-                            style={buttonStyle}
-                        >
-                            Make Threaded
-                        </motion.button>
-                    </div>
-                </div>
+                <Operation name="Subtree" button="Show" disabled={disabled} onRun={handleFindByPath}>
+                    <input
+                        type="text"
+                        aria-label="Path to the subtree"
+                        value={pathValue}
+                        onChange={(e) => setPathValue(e.target.value)}
+                    />
+                    <span className="operation-hint">L is left, R is right</span>
+                </Operation>
+
+                {tree.makeThreaded && (
+                    <Operation name="Threading" button="Thread" disabled={disabled} onRun={handleMakeThreaded}>
+                        <span className="operation-hint">Links nodes in order. Clear the tree to edit it again.</span>
+                    </Operation>
+                )}
             </div>
-        </div>
+        </details>
     );
 }
 
-const operationCardStyle = {
-    background: '#2a2a2a',
-    borderRadius: 12,
-    overflow: 'hidden',
-    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
-};
-
-const operationTitleStyle = {
-    margin: 0,
-    padding: '12px 16px',
-    background: '#333',
-    color: '#8ec5fc',
-    fontSize: 16,
-    fontWeight: 600,
-};
-
-const operationContentStyle = {
-    padding: 16,
-};
-
-const selectStyle = {
-    flex: 2,
-    padding: '10px 12px',
-    borderRadius: 8,
-    background: '#222',
-    border: '1px solid #444',
-    color: '#e0e0e0',
-    fontSize: 14,
-};
-
-const inputStyle = {
-    flex: 1,
-    padding: '10px 12px',
-    borderRadius: 8,
-    background: '#222',
-    border: '1px solid #444',
-    color: '#e0e0e0',
-    fontSize: 14,
-};
-
-const buttonStyle = {
-    width: '100%',
-    padding: '10px 16px',
-    borderRadius: 8,
-    background: 'linear-gradient(135deg, #2196f3, #1e88e5)',
-    border: 'none',
-    color: '#fff',
-    fontWeight: 600,
-    fontSize: 14,
-    cursor: 'pointer',
-};
+function Operation({ name, button, disabled, onRun, children }) {
+    return (
+        <div className="operation">
+            <span>{name}</span>
+            <div className="operation-fields">{children}</div>
+            <button type="button" className="button small" disabled={disabled} onClick={onRun}>{button}</button>
+        </div>
+    );
+}

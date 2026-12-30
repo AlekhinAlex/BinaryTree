@@ -1,31 +1,39 @@
 import React from 'react';
 
+const KINDS = [
+    { id: 'AVLTree', label: 'AVL' },
+    { id: 'BinaryTree', label: 'Binary' },
+];
+
+const VALUES = [
+    { id: 'Int', label: 'Numbers' },
+    { id: 'Complex', label: 'Complex' },
+    { id: 'Person', label: 'People' },
+];
+
 export default function TypeSelector({ treeType, setTreeType }) {
+    const kind = KINDS.find(k => treeType.startsWith(k.id)).id;
+    const value = VALUES.find(v => treeType.endsWith(v.id)).id;
+
     return (
-        <div style={{ flex: 1, minWidth: 220 }}>
-            <label style={{ fontWeight: 600, marginBottom: 6, display: 'block' }}>🌲 Tree Type</label>
-            <select 
-                value={treeType} 
-                onChange={e => setTreeType(e.target.value)} 
-                style={selectStyle}
-            >
-                <option value="AVLTreeInt">AVL Tree (Int)</option>
-                <option value="BinaryTreeInt">Binary Search Tree (Int)</option>
-                <option value="AVLTreeComplex">AVL Tree (Complex)</option>
-                <option value="BinaryTreeComplex">Binary Search Tree (Complex)</option>
-                <option value="AVLTreePerson">AVL Tree (Person)</option>
-                <option value="BinaryTreePerson">Binary Search Tree (Person)</option>
-            </select>
+        <div className="types">
+            <Segment label="Tree" options={KINDS} selected={kind} onSelect={id => setTreeType(id + value)} />
+            <Segment label="Values" options={VALUES} selected={value} onSelect={id => setTreeType(kind + id)} />
         </div>
     );
 }
 
-const selectStyle = {
-    width: '100%',
-    padding: '10px 12px',
-    borderRadius: 10,
-    background: '#2a2a2a',
-    border: '1px solid #444',
-    color: '#f0f0f0',
-    fontSize: 16,
-};
+function Segment({ label, options, selected, onSelect }) {
+    return (
+        <div className="segment" role="group" aria-label={label}>
+            <span className="segment-label">{label}</span>
+            <div className="segment-options">
+                {options.map(({ id, label: text }) => (
+                    <button key={id} type="button" aria-pressed={id === selected} onClick={() => onSelect(id)}>
+                        {text}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
