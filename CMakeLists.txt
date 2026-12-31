@@ -26,7 +26,6 @@ add_executable(tests
     ${TYPES}
 )
 
-# Замените строку add_executable(test_sorted_performance ...) на следующую
 add_executable(test_sorted_performance
     tests/test_sorted_performance.cpp
     ${HEADERS}
@@ -34,7 +33,6 @@ add_executable(test_sorted_performance
     ${TYPES}
 )
 
-# И убедитесь, что линковка библиотек выполняется правильно
 target_link_libraries(test_sorted_performance ${GTEST_LIBRARIES} pthread)
 
 
